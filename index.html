@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Петля</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+  <!-- Three.js лежит в lib/, поэтому игре не нужен интернет -->
+  <script type="importmap">
+    { "imports": { "three": "./lib/three.module.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- Эффекты поверх картинки: виньетка и зерно -->
+  <div id="vignette"></div>
+  <canvas id="grain"></canvas>
+
+  <div id="hud">
+    <div id="crosshair"></div>
+    <div id="hint"></div>
+    <div id="message"></div>
+    <div id="bars">
+      <div class="bar"><span class="label">Фонарик</span><div class="track"><div id="battery-fill" class="fill"></div></div><span id="battery-text" class="value"></span></div>
+      <div class="bar"><span class="label">Дыхание</span><div class="track"><div id="stamina-fill" class="fill stamina"></div></div></div>
+    </div>
+    <div id="slots"></div>
+  </div>
+
+  <div id="note-view"><div class="paper"><p id="note-text"></p><span class="close">E — закрыть</span></div></div>
+  <div id="journal"></div>
+
+  <div id="menu" class="screen show">
+    <h1>ПЕТЛЯ</h1>
+    <p class="sub">уровень 0 · прототип</p>
+    <button id="start">Начать</button>
+    <div class="controls">
+      <div><b>WASD</b> — идти</div>
+      <div><b>Мышь</b> — смотреть</div>
+      <div><b>Shift</b> — бежать</div>
+      <div><b>C / Ctrl</b> — присесть</div>
+      <div><b>F</b> — фонарик</div>
+      <div><b>E</b> — подобрать, открыть</div>
+      <div><b>1–6</b> — использовать предмет</div>
+      <div><b>Tab</b> — записки</div>
+      <div><b>Esc</b> — пауза</div>
+    </div>
+    <p class="tip">Играй в наушниках.</p>
+  </div>
+
+  <div id="paused" class="screen"><h2>Пауза</h2><button id="resume">Продолжить</button></div>
+  <div id="dead" class="screen"><h2>Ты снова здесь.</h2><p class="sub">Оно тебя услышало.</p><button id="retry">Очнуться</button></div>
+  <div id="won" class="screen"><h2>Дверь поддалась.</h2><p class="sub">За ней — гул. Точно такой же.<br>Продолжение следует.</p><button id="again">Ещё раз</button></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
