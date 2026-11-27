@@ -4,7 +4,9 @@ export const CONFIG = {
   // Мир
   cellSize: 2,          // размер клетки сетки, м
   wallHeight: 2.8,      // высота стен, м
-  levelSize: 31,        // клеток по стороне (нечётное число, нужно генератору лабиринта)
+  levelSize: 61,        // клеток по стороне (нечётное число) — 61 × 2 м ≈ 120 м
+  wallBreakChance: 0.24, // доля выбитых стен лабиринта: больше — открытее, меньше — запутаннее
+  decoyDoors: 6,        // сколько одинаковых дверей EXIT; открывается только одна
 
   // Игрок
   player: {
@@ -51,26 +53,30 @@ export const CONFIG = {
 
   // Сущность «Слухач»
   listener: {
-    patrolSpeed: 1.5,
+    count: 2,              // сколько Слухачей на уровне
+    patrolSpeed: 1.4,
     investigateSpeed: 2.6,
-    chaseSpeed: 4.5,
+    chaseSpeed: 5.0,       // почти как бег игрока (5,5) — оторваться можно, но только пока есть дыхание
     catchDistance: 0.9,
     loseInterestAfter: 4,  // секунд без шума — погоня прекращается
     searchTime: 10,        // секунд обыска последней точки
     repathInterval: 0.5,
+    listenPause: [6, 14],  // раз в столько секунд замирает и прислушивается
+    lampKillRadius: 9,     // лампы ближе этого к нему мигают и гаснут
+    heartbeatRadius: 16,   // с этого расстояния игрок слышит своё сердце
   },
 
   // Предметы на уровне 0
   items: {
-    batteries: 5,
+    batteries: 8,
     notes: 3,
   },
 
   // Атмосфера уровня 0
   level0: {
     fogColor: 0x3b3418,
-    fogNear: 3,
-    fogFar: 38,
+    fogNear: 2,
+    fogFar: 26,
     ambient: 0.55,
     lampEvery: 3,        // лампа примерно в каждой 3-й клетке
     lightPool: 8,        // сколько настоящих источников света вокруг игрока

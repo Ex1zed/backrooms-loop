@@ -4,6 +4,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000; colo
 
 /* Эффекты плёнки */
 #vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,0.75) 100%); }
+#danger { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 35%, rgba(110, 0, 0, 0.85) 100%); }
+#blackout { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: #000; }
 #grain { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0.09; mix-blend-mode: overlay; }
 
 /* HUD */

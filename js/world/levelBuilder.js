@@ -1,7 +1,7 @@
 // Превращает сетку уровня в 3D-сцену: стены, пол, потолок, лампы, дверь, предметы.
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { WALL, EXIT } from './levelGen.js';
+import { FLOOR } from './levelGen.js';
 import { wallpaperTexture, carpetTexture, ceilingTexture, exitDoorTexture, noteTexture } from './textures.js';
 
 const C = CONFIG.cellSize;
@@ -17,7 +17,7 @@ export function buildLevel(scene, level, rng) {
   // Стены — одна InstancedMesh на все клетки-стены: быстро даже на слабой видеокарте.
   const wallCells = [];
   for (let y = 0; y < grid.h; y++)
-    for (let x = 0; x < grid.w; x++) if (grid.get(x, y) === WALL || grid.get(x, y) === EXIT) wallCells.push([x, y]);
+    for (let x = 0; x < grid.w; x++) if (grid.get(x, y) !== FLOOR) wallCells.push([x, y]); // стены и клетки с дверями
   const wallMat = new THREE.MeshStandardMaterial({ map: wallpaperTexture(), roughness: 0.95 });
   const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(C, H, C), wallMat, wallCells.length);
   const m = new THREE.Matrix4();
@@ -66,18 +66,17 @@ export function buildLevel(scene, level, rng) {
   lamps.forEach((l, i) => { if (l.dead) { l.level = 0; lampMesh.setColorAt(i, new THREE.Color(0x3a3524)); } });
   root.add(lampMesh);
 
-  // Дверь выхода — плоскость на грани стены, повёрнутая к полу.
-  const d = level.exitDoor;
-  const door = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.1, 2.1),
-    new THREE.MeshStandardMaterial({ map: exitDoorTexture(), roughness: 0.7, metalness: 0.3 }),
-  );
-  door.position.set((d.x + 0.5 + d.dx * 0.505) * C, 1.05, (d.y + 0.5 + d.dy * 0.505) * C);
-  door.rotation.y = Math.atan2(d.dx, d.dy);
-  root.add(door);
-  const exitGlow = new THREE.PointLight(0xff4a30, 1.2, 5, 2);
-  exitGlow.position.copy(door.position).add(new THREE.Vector3(d.dx * 0.4, 1.1, d.dy * 0.4));
-  root.add(exitGlow);
+  // Двери: настоящий выход и ложные. Выглядят одинаково — проверять придётся каждую.
+  const doorTex = exitDoorTexture();
+  const doorMat = new THREE.MeshStandardMaterial({ map: doorTex, roughness: 0.7, metalness: 0.3 });
+  const doorGeo = new THREE.PlaneGeometry(1.1, 2.1);
+  const doors = [level.exitDoor, ...level.decoys].map((d, i) => {
+    const mesh = new THREE.Mesh(doorGeo, doorMat);
+    mesh.position.set((d.x + 0.5 + d.dx * 0.505) * C, 1.05, (d.y + 0.5 + d.dy * 0.505) * C);
+    mesh.rotation.y = Math.atan2(d.dx, d.dy);
+    root.add(mesh);
+    return { mesh, real: i === 0, tries: 0 };
+  });
 
   // Предметы
   const items = [];
@@ -101,7 +100,7 @@ export function buildLevel(scene, level, rng) {
     root,
     lamps,
     lampMesh,
-    door,
+    doors,
     items,
     dispose() {
       scene.remove(root);

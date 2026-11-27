@@ -34,7 +34,7 @@ export class Audio {
     this.reverb.connect(this.reverbGain).connect(this.master);
 
     this.#startHum();
-    this.#startEntityVoice();
+    this.voices = new Map(); // у каждой сущности свой голос
     this.ready = true;
   }
 
@@ -83,16 +83,16 @@ export class Audio {
   }
 
   // Голос сущности: низкое рычание + «щелчки», в объёмном панорамировании.
-  #startEntityVoice() {
+  #createVoice() {
     const ctx = this.ctx;
-    this.panner = ctx.createPanner();
-    this.panner.panningModel = 'HRTF';
-    this.panner.distanceModel = 'inverse';
-    this.panner.refDistance = 2;
-    this.panner.rolloffFactor = 1.4;
-    this.panner.maxDistance = 60;
-    this.entityGain = ctx.createGain();
-    this.entityGain.gain.value = 0;
+    const panner = ctx.createPanner();
+    panner.panningModel = 'HRTF';
+    panner.distanceModel = 'inverse';
+    panner.refDistance = 2;
+    panner.rolloffFactor = 1.4;
+    panner.maxDistance = 60;
+    const entityGain = ctx.createGain();
+    entityGain.gain.value = 0;
 
     const n = this.#noiseSource(true);
     const bp = ctx.createBiquadFilter();
@@ -123,19 +123,93 @@ export class Audio {
     growlLp.frequency.value = 180;
     growlGain.connect(growlLp);
 
-    n.connect(bp).connect(this.entityGain);
-    growlLp.connect(this.entityGain);
-    this.entityGain.connect(this.panner).connect(this.master);
-    this.entityGain.connect(this.reverb);
+    n.connect(bp).connect(entityGain);
+    growlLp.connect(entityGain);
+    entityGain.connect(panner).connect(this.master);
+    entityGain.connect(this.reverb);
     n.start();
     growl.start();
+    const stop = () => { n.stop(); growl.stop(); lfo.stop(); trem.stop(); entityGain.disconnect(); };
+    return { panner, gain: entityGain, stop };
   }
 
   // Каждый кадр: где сущность и насколько она «шумит» (0..1).
-  setEntity(pos, loudness) {
+  setEntity(entity, pos, loudness) {
     if (!this.ready) return;
-    setPos(this.panner, pos.x, 1.6, pos.z);
-    this.entityGain.gain.setTargetAtTime(loudness, this.ctx.currentTime, 0.25);
+    let v = this.voices.get(entity);
+    if (!v) { v = this.#createVoice(); this.voices.set(entity, v); }
+    setPos(v.panner, pos.x, 1.6, pos.z);
+    v.gain.gain.setTargetAtTime(loudness, this.ctx.currentTime, 0.25);
+  }
+
+  // Убрать голоса сущностей (при перезапуске уровня).
+  clearVoices() {
+    if (!this.ready) return;
+    for (const v of this.voices.values()) v.stop();
+    this.voices.clear();
+  }
+
+  // Собственное сердцебиение игрока: двойной глухой удар.
+  heartbeat(strength) {
+    if (!this.ready) return;
+    const ctx = this.ctx;
+    [0, 0.16].forEach((delay, i) => {
+      const t = ctx.currentTime + delay;
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(58, t);
+      o.frequency.exponentialRampToValueAtTime(32, t + 0.15);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.55 * strength * (i ? 0.7 : 1), t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+      o.connect(g).connect(this.master);
+      o.start(t);
+      o.stop(t + 0.25);
+    });
+  }
+
+  // Стук или царапанье с той стороны ложной двери.
+  knock(count = 3) {
+    if (!this.ready) return;
+    for (let i = 0; i < count; i++) {
+      const t = this.ctx.currentTime + 0.35 + i * (0.22 + Math.random() * 0.1);
+      const s = this.#noiseSource();
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 180 + Math.random() * 60;
+      bp.Q.value = 2;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.9, t + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+      s.connect(bp).connect(g);
+      g.connect(this.master);
+      g.connect(this.reverb);
+      s.start(t);
+      s.stop(t + 0.2);
+    }
+  }
+
+  // Поимка: короткий рёв и шум, всё остальное глохнет.
+  deathBurst() {
+    if (!this.ready) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    const s = this.#noiseSource();
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.9, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(90, t);
+    o.frequency.exponentialRampToValueAtTime(30, t + 1.1);
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(0.5, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
+    s.connect(g).connect(ctx.destination);
+    o.connect(og).connect(ctx.destination);
+    s.start(t); s.stop(t + 1.3);
+    o.start(t); o.stop(t + 1.3);
   }
 
   // Тяжёлый шаг сущности — тоже в объёмном звуке.

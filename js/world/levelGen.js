@@ -1,9 +1,10 @@
 // Генерация уровня на сетке. Чистая логика, без Three.js — её можно тестировать в Node.
-// Клетки: 0 — пол, 1 — стена, 2 — дверь выхода (стоит в стене).
+// Клетки: 0 — пол, 1 — стена, 2 — настоящий выход, 3 — ложная дверь (обе стоят в стене).
 
 export const FLOOR = 0;
 export const WALL = 1;
 export const EXIT = 2;
+export const DECOY = 3;
 
 // Детерминированный генератор случайных чисел: один сид — один и тот же уровень.
 export function makeRng(seed) {
@@ -62,7 +63,8 @@ export class Grid {
 
 // Уровень 0: лабиринт + много выбитых стен (петли) + прямоугольные комнаты.
 // Получается то самое «бесконечное» офисное пространство, а не узкий лабиринт.
-export function generateLevel0(seed, size, counts = { batteries: 5, notes: 3 }) {
+export function generateLevel0(seed, size, opts = {}) {
+  const { batteries: nBatteries = 5, notes: nNotes = 3, wallBreakChance = 0.3, decoyDoors = 0, entities = 1 } = opts;
   const rng = makeRng(seed);
   const g = new Grid(size, size, WALL);
 
@@ -87,12 +89,12 @@ export function generateLevel0(seed, size, counts = { batteries: 5, notes: 3 }) 
       if (g.get(x, y) !== WALL) continue;
       const horizontal = g.isFloor(x - 1, y) && g.isFloor(x + 1, y);
       const vertical = g.isFloor(x, y - 1) && g.isFloor(x, y + 1);
-      if ((horizontal || vertical) && rng() < 0.38) g.set(x, y, FLOOR);
+      if ((horizontal || vertical) && rng() < wallBreakChance) g.set(x, y, FLOOR);
     }
   }
 
   // 3. Комнаты: большие пустые прямоугольники, иногда с колонной в центре.
-  const rooms = rng.int(5, 8);
+  const rooms = rng.int(Math.round(size / 6), Math.round(size / 4)); // число комнат растёт с размером уровня
   for (let i = 0; i < rooms; i++) {
     const w = rng.int(3, 6), h = rng.int(3, 6);
     const rx = rng.int(1, size - 1 - w), ry = rng.int(1, size - 1 - h);
@@ -146,15 +148,33 @@ export function generateLevel0(seed, size, counts = { batteries: 5, notes: 3 }) 
     taken.add(`${c}`);
     return c;
   };
-  const batteries = Array.from({ length: counts.batteries }, () => randomFloor(6));
-  const notes = Array.from({ length: counts.notes }, () => randomFloor(4));
-  const entitySpawn = randomFloor(Math.floor(farD * 0.45));
+  const batteries = Array.from({ length: nBatteries }, () => randomFloor(6));
+  const notes = Array.from({ length: nNotes }, () => randomFloor(4));
+  const entitySpawns = Array.from({ length: entities }, () => randomFloor(Math.floor(farD * 0.4)));
+
+  // 9. Ложные двери: выглядят как выход, но не открываются. Разносим их подальше друг от друга,
+  //    чтобы игроку пришлось обойти уровень, а не проверить все двери в одном зале.
+  const doors = [exitDoor];
+  const wallSpots = [];
+  for (const [x, y] of g.floorCells()) {
+    if (fromSpawn[y * size + x] < 12) continue;
+    const spot = exitSpotNear(g, x, y, false);
+    if (spot) wallSpots.push(spot);
+  }
+  for (let tries = 0; doors.length < decoyDoors + 1 && tries < 2000; tries++) {
+    const s = rng.pick(wallSpots);
+    if (doors.every((d) => Math.abs(d.x - s.x) + Math.abs(d.y - s.y) >= Math.floor(size / 4))) {
+      g.set(s.x, s.y, DECOY);
+      doors.push(s);
+    }
+  }
+  const decoys = doors.slice(1);
 
   // Где висят лампы: примерно каждая третья клетка, по шахматному рисунку.
   const lamps = [];
   for (const [x, y] of g.floorCells()) if ((x % 3 === 1) && (y % 3 === 1)) lamps.push([x, y]);
 
-  return { grid: g, spawn, exitDoor, exitApproach: far, key, batteries, notes, entitySpawn, lamps, seed };
+  return { grid: g, spawn, exitDoor, decoys, exitApproach: far, key, batteries, notes, entitySpawns, lamps, seed };
 }
 
 // Есть ли рядом с клеткой пола стена, в которую можно врезать дверь.
